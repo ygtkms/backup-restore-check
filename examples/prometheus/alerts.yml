@@ -1,0 +1,19 @@
+groups:
+  - name: backup-restore-check
+    rules:
+      - alert: BackupRestoreTestFailing
+        expr: backup_restore_check_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Restore test for {{ $labels.job }} is failing"
+          description: "Run backup-restore-check by hand to see which check failed."
+
+      - alert: BackupRestoreTestNotRunning
+        expr: time() - backup_restore_check_last_run_timestamp_seconds > 2 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "No restore test for {{ $labels.job }} in two days"
+          description: "The timer or cron job that runs backup-restore-check has stopped."
