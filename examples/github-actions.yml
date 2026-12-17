@@ -1,0 +1,25 @@
+# Restore-test a backup that a scheduled workflow downloads, and publish the
+# result as test results. Adjust the download step to your storage.
+name: Restore test
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  restore-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install git+https://github.com/ygtkms/backup-restore-check@v0.1.0
+      - name: Download latest backup
+        run: ./scripts/fetch-latest-backup.sh backups/
+      - run: backup-restore-check run restore-jobs.toml --format junit --output restore-report.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restore-report
+          path: restore-report.xml

@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore test of the latest backups
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Restore into a dedicated scratch disk, not /tmp, if backups are large.
+ExecStart=/usr/local/bin/backup-restore-check run /etc/backup-restore-check/jobs.toml \
+    --workdir /var/tmp/backup-restore-check \
+    --prometheus /var/lib/node_exporter/textfile_collector/backup_restore_check.prom
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/tmp/backup-restore-check /var/lib/node_exporter/textfile_collector

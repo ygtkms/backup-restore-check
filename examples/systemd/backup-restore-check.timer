@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the backup restore test every morning
+
+[Timer]
+# Give the nightly backup time to finish first.
+OnCalendar=*-*-* 06:30
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

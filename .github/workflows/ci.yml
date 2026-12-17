@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check src tests
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+        env:
+          PYTHONPATH: tests
+      - name: End-to-end run against a real tar archive
+        run: |
+          set -eu
+          mkdir -p e2e/data e2e/backups
+          cd e2e/data
+          python -c "import sqlite3; c=sqlite3.connect('app.db'); c.execute('create table t(x)'); c.commit()"
+          printf 'CREATE TABLE t(id int);\n-- Dump completed on 2026-01-01\n' | gzip > db.sql.gz
+          sha256sum app.db db.sql.gz > SHA256SUMS
+          tar -czf ../backups/app-1.tar.gz .
+          cd ..
+          cat > jobs.toml <<TOML
+          [[job]]
+          name = "e2e"
+          source = "backups/*.tar.gz"
+          max_age = "1h"
+          [[job.check]]
+          type = "sha256sums"
+          path = "SHA256SUMS"
+          [[job.check]]
+          type = "sqlite"
+          path = "app.db"
+          [[job.check]]
+          type = "sql_dump"
+          path = "db.sql.gz"
+          TOML
+          backup-restore-check run jobs.toml --prometheus metrics.prom
+          grep 'backup_restore_check_success{job="e2e"} 1' metrics.prom
+          head -c 300 backups/app-1.tar.gz > backups/app-2.tar.gz
+          if backup-restore-check run jobs.toml; then echo "corrupt backup passed" && exit 1; fi
