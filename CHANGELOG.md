@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `run --quiet` (`-q`) prints nothing when every job passes and only the failing jobs otherwise, so cron mails you only when a backup is broken.
+
 ## 0.1.0 (2026-12-17)
 
 First release.

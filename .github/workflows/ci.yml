@@ -63,6 +63,7 @@ jobs:
           path = "db.sql.gz"
           TOML
           backup-restore-check run jobs.toml --prometheus metrics.prom
+          test -z "$(backup-restore-check run jobs.toml --quiet)"
           grep 'backup_restore_check_success{job="e2e"} 1' metrics.prom
           head -c 300 backups/app-1.tar.gz > backups/app-2.tar.gz
           if backup-restore-check run jobs.toml; then echo "corrupt backup passed" && exit 1; fi
