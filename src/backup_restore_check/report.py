@@ -11,7 +11,14 @@ from xml.etree import ElementTree as ET
 from .runner import JobResult
 
 
-def text(results: list[JobResult], color: bool = False) -> str:
+def text(results: list[JobResult], color: bool = False, quiet: bool = False) -> str:
+    """Human-readable report. With quiet, passing jobs are left out and an
+    all-green run renders as an empty string, so cron only mails on failure."""
+    if quiet:
+        results = [r for r in results if not r.ok]
+        if not results:
+            return ""
+
     def paint(s: str, code: str) -> str:
         return f"\033[{code}m{s}\033[0m" if color else s
 

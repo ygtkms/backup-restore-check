@@ -113,6 +113,18 @@ class CliTest(unittest.TestCase):
         code, _, err = self.cli("run", str(self.cfg), "--job", "nope")
         self.assertEqual(code, 2)
 
+    def test_quiet_prints_nothing_when_all_pass(self):
+        code, out, _ = self.cli("run", str(self.cfg), "--quiet")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+
+    def test_quiet_still_reports_failures(self):
+        self.newest.write_bytes(self.newest.read_bytes()[:200])
+        code, out, _ = self.cli("run", str(self.cfg), "-q")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL app", out)
+        self.assertIn("0/1 job(s) passed", out)
+
     def test_example_config_is_valid(self):
         code, example, _ = self.cli("example")
         self.assertEqual(code, 0)

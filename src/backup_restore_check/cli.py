@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="also write metrics for node_exporter's textfile collector")
     run.add_argument("--workdir", type=Path, help="where to restore (default: system temp dir)")
     run.add_argument("--keep", action="store_true", help="keep the restored copy for inspection")
+    run.add_argument("-q", "--quiet", action="store_true",
+                     help="text report only: print nothing when every job passes, only failing jobs otherwise")
 
     sub.add_parser("example", help="print an example job file")
     validate = sub.add_parser("validate", help="check a job file without running it")
@@ -97,12 +99,12 @@ def main(argv: list[str] | None = None) -> int:
 
     results = [run_job(j, workdir=args.workdir, keep=args.keep) for j in jobs]
     color = args.format == "text" and args.output is None and sys.stdout.isatty()
-    rendered = {"text": lambda: report.text(results, color=color),
+    rendered = {"text": lambda: report.text(results, color=color, quiet=args.quiet),
                 "json": lambda: report.as_json(results),
                 "junit": lambda: report.junit(results)}[args.format]()
     if args.output:
         report.write_atomic(args.output, rendered + "\n")
-    else:
+    elif rendered:
         print(rendered)
     if args.prometheus:
         report.write_atomic(args.prometheus, report.prometheus(results))

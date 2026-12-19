@@ -89,6 +89,13 @@ backup-restore-check run jobs.toml --job app-nightly        # one job
 backup-restore-check run jobs.toml --format json            # for scripts
 backup-restore-check run jobs.toml --format junit --output report.xml   # for CI test reports
 backup-restore-check run jobs.toml --keep --workdir /srv/scratch        # keep the restored copy to inspect it
+backup-restore-check run jobs.toml --quiet                  # silent when everything passes
+```
+
+Cron mails whatever a job prints, so with `--quiet` you get a mail only when a backup fails:
+
+```
+30 6 * * * backup-restore-check run /etc/backup-restore-check/jobs.toml --quiet
 ```
 
 Exit codes: `0` every job passed, `1` at least one check failed, `2` the job file is invalid.
