@@ -52,7 +52,7 @@ Python 3.11 or newer. No third-party packages.
 pip install git+https://github.com/ygtkms/backup-restore-check@v0.1.0
 ```
 
-`.tar.zst` archives need the `zstd` command.
+`.tar.zst` archives use Python's built-in zstd support on Python 3.14 and later, and the `zstd` command on older versions.
 
 ## Usage
 

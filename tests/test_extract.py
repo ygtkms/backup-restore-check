@@ -1,9 +1,14 @@
+import io
+import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
+from backup_restore_check import extract
 from backup_restore_check.extract import ExtractError, restore
 from helpers import make_tree, tar_dir, tar_with_member, zip_dir
 
@@ -68,3 +73,62 @@ class ExtractTest(unittest.TestCase):
         archive.write_bytes(data[: len(data) // 2])
         with self.assertRaisesRegex(ExtractError, "cannot read"):
             restore(archive, self.dir / "out", LIMIT)
+
+
+def zstd_compress(data: bytes, dest: Path) -> bool:
+    """Write data as a .zst file with whatever is available; False if nothing is."""
+    try:
+        from compression import zstd  # Python 3.14+
+        dest.write_bytes(zstd.compress(data))
+        return True
+    except ImportError:
+        pass
+    exe = shutil.which("zstd")
+    if not exe:
+        return False
+    dest.write_bytes(subprocess.run([exe, "-c", "-q"], input=data, stdout=subprocess.PIPE, check=True).stdout)
+    return True
+
+
+class ZstdTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def make_tar_zst(self, payload: bytes) -> Path:
+        tar = self.dir / "b.tar"
+        with tarfile.open(tar, "w") as tf:
+            info = tarfile.TarInfo("data.bin")
+            info.size = len(payload)
+            tf.addfile(info, io.BytesIO(payload))
+        out = self.dir / "b.tar.zst"
+        if not zstd_compress(tar.read_bytes(), out):
+            self.skipTest("neither Python 3.14 nor the zstd command is available")
+        return out
+
+    def test_tar_zst_round_trip(self):
+        src = self.make_tar_zst(b"hello" * 100)
+        kind, size = restore(src, self.dir / "out", 10_000_000)
+        self.assertEqual(kind, "tar.zst")
+        self.assertEqual((self.dir / "out" / "data.bin").read_bytes(), b"hello" * 100)
+        self.assertFalse((self.dir / "out.tar").exists())
+
+    def test_zst_bomb_is_stopped_while_decompressing(self):
+        src = self.make_tar_zst(b"\0" * 3_000_000)  # compresses to a few hundred bytes
+        # the tar step must never run: the cap has to stop the decompression itself
+        with mock.patch.object(extract, "ZST_SLACK", 0), \
+                mock.patch.object(extract, "_extract_tar", side_effect=AssertionError("tar step reached")), \
+                self.assertRaises(ExtractError):
+            restore(src, self.dir / "out", 1_000_000)
+        self.assertFalse((self.dir / "out.tar").exists())
+
+    def test_corrupt_zst_is_reported(self):
+        self.make_tar_zst(b"x")  # skips when no zstd support
+        bad = self.dir / "bad.tar.zst"
+        bad.write_bytes(b"(\xb5/\xfd not really zstd")
+        with self.assertRaises(ExtractError):
+            restore(bad, self.dir / "out2", 1_000_000)
+

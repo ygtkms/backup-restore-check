@@ -95,17 +95,56 @@ def _extract_zip(src: Path, dest: Path, limit: int) -> int:
     return total
 
 
-def _extract_zst(src: Path, dest: Path, limit: int) -> int:
-    zstd = shutil.which("zstd")
-    if not zstd:
-        raise ExtractError("this is a .tar.zst archive but the zstd command is not installed")
+# A .tar.zst is decompressed to a temporary .tar first. The temporary file is capped so a
+# small archive that inflates to something huge cannot fill the disk before the tar size
+# check runs: tar adds headers and padding, so allow the unpack limit twice over plus slack.
+ZST_SLACK = 64 * 1024 * 1024
+CHUNK = 1 << 20
+
+
+def _zstd_stream(src: Path):
+    """Yield decompressed chunks: the standard library on Python 3.14+, else the zstd command."""
+    try:
+        from compression import zstd  # Python 3.14+
+    except ImportError:
+        zstd = None
+    if zstd is not None:
+        try:
+            with zstd.open(src, "rb") as fh:
+                while chunk := fh.read(CHUNK):
+                    yield chunk
+        except zstd.ZstdError as exc:
+            raise ExtractError(f"cannot read zstd archive: {exc}") from exc
+        return
+    exe = shutil.which("zstd")
+    if not exe:
+        raise ExtractError("this is a .tar.zst archive: install the zstd command or use Python 3.14+")
     import subprocess
+    proc = subprocess.Popen([exe, "-dc", str(src)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        while chunk := proc.stdout.read(CHUNK):
+            yield chunk
+        if proc.wait() != 0:
+            raise ExtractError(f"zstd failed: {proc.stderr.read().decode(errors='replace').strip()}")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        proc.stdout.close()
+        proc.stderr.close()
+
+
+def _extract_zst(src: Path, dest: Path, limit: int) -> int:
     tmp_tar = dest.parent / (dest.name + ".tar")
+    cap = 2 * limit + ZST_SLACK
+    written = 0
     try:
         with tmp_tar.open("wb") as out:
-            proc = subprocess.run([zstd, "-dc", str(src)], stdout=out, stderr=subprocess.PIPE)
-        if proc.returncode != 0:
-            raise ExtractError(f"zstd failed: {proc.stderr.decode(errors='replace').strip()}")
+            for chunk in _zstd_stream(src):
+                written += len(chunk)
+                if written > cap:
+                    raise ExtractError(f"archive unpacks to more than {limit} bytes")
+                out.write(chunk)
         return _extract_tar(tmp_tar, dest, limit)
     finally:
         tmp_tar.unlink(missing_ok=True)
