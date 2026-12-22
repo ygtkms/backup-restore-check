@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `.tar.zst` backups are decompressed with Python's own zstd module on Python 3.14+, so the `zstd` command is no longer needed there.
+- The temporary `.tar` made from a `.tar.zst` is capped while it is written, so a small archive that inflates to something huge stops early instead of filling the disk.
 - `run --quiet` (`-q`) prints nothing when every job passes and only the failing jobs otherwise, so cron mails you only when a backup is broken.
 
 ## 0.1.0 (2026-12-17)
