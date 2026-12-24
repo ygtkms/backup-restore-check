@@ -93,7 +93,7 @@ def prometheus(results: list[JobResult], now: float | None = None) -> str:
                 "restored_bytes": r.restored_bytes,
             }[key]
             if value is not None:
-                out.append(f'{name}{{job="{_label(r.job)}"}} {value}')
+                out.append(f'{name}{{backup_job="{_label(r.job)}"}} {value}')
     return "\n".join(out) + "\n"
 
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Changed:** the Prometheus label is now `backup_job` instead of `job`. Metrics from node_exporter's textfile collector are scraped with the scrape job's own `job` label, so Prometheus renamed ours to `exported_job` and alerts that used `{{ $labels.job }}` showed the scrape job instead of the backup. Update queries and alerts that use `job=` on `backup_restore_check_*` metrics.
 - `.tar.zst` backups are decompressed with Python's own zstd module on Python 3.14+, so the `zstd` command is no longer needed there.
 - The temporary `.tar` made from a `.tar.zst` is capped while it is written, so a small archive that inflates to something huge stops early instead of filling the disk.
 - `run --quiet` (`-q`) prints nothing when every job passes and only the failing jobs otherwise, so cron mails you only when a backup is broken.

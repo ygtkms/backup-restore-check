@@ -7,7 +7,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Restore test for {{ $labels.job }} is failing"
+          summary: "Restore test for {{ $labels.backup_job }} is failing"
           description: "Run backup-restore-check by hand to see which check failed."
 
       - alert: BackupRestoreTestNotRunning
@@ -15,5 +15,5 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "No restore test for {{ $labels.job }} in two days"
+          summary: "No restore test for {{ $labels.backup_job }} in two days"
           description: "The timer or cron job that runs backup-restore-check has stopped."

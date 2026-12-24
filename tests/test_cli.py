@@ -77,7 +77,8 @@ class CliTest(unittest.TestCase):
                               "--prometheus", str(prom))
         self.assertEqual(code, 0)
         text = prom.read_text()
-        self.assertIn('backup_restore_check_success{job="app"} 1', text)
+        self.assertIn('backup_restore_check_success{backup_job="app"} 1', text)
+        self.assertNotIn('{job=', text)  # node_exporter would rename it to exported_job
         self.assertIn("# TYPE backup_restore_check_backup_age_seconds gauge", text)
         suite = ET.parse(junit).getroot().find("testsuite")
         self.assertEqual(suite.get("failures"), "0")
