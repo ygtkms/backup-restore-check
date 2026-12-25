@@ -119,6 +119,8 @@ backup-restore-check run /etc/backup-restore-check/jobs.toml \
 | `backup_restore_check_duration_seconds` | Time the test took |
 | `backup_restore_check_last_run_timestamp_seconds` | When the test last ran |
 
+Each series carries a `backup_job` label with the job's name from the job file. It is not called `job`, because Prometheus gives every series it scrapes from node_exporter the scrape job's `job` label and would rename ours to `exported_job`.
+
 Ready-made pieces are in [`examples/`](examples): a systemd service and timer, two alert rules (test failing, test not running) and a GitHub Actions workflow that publishes a JUnit report.
 
 ## Restoring safely
