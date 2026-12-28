@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Changed:** unknown keys in a job or check are now an error instead of being ignored. A typo such as `max-age` or `min_table` used to switch that check off without a word; `validate` now names the key and suggests the right one. Job files with extra keys need them removed.
 - **Changed:** the Prometheus label is now `backup_job` instead of `job`. Metrics from node_exporter's textfile collector are scraped with the scrape job's own `job` label, so Prometheus renamed ours to `exported_job` and alerts that used `{{ $labels.job }}` showed the scrape job instead of the backup. Update queries and alerts that use `job=` on `backup_restore_check_*` metrics.
 - `.tar.zst` backups are decompressed with Python's own zstd module on Python 3.14+, so the `zstd` command is no longer needed there.
 - The temporary `.tar` made from a `.tar.zst` is capped while it is written, so a small archive that inflates to something huge stops early instead of filling the disk.
