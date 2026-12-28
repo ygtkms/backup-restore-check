@@ -114,6 +114,22 @@ class CliTest(unittest.TestCase):
         code, _, err = self.cli("run", str(self.cfg), "--job", "nope")
         self.assertEqual(code, 2)
 
+    def test_misspelled_keys_are_rejected(self):
+        cases = [
+            ('max-age = "26h"', "job 'x': unknown key 'max-age', did you mean 'max_age'?"),
+            ('[[job.check]]\ntype = "sqlite"\npath = "a.db"\nmin_table = 2',
+             "check[0]: unknown key 'min_table', did you mean 'min_tables'?"),
+            ('[[job.check]]\ntype = "exists"\npath = "a"',
+             "check[0]: unknown key 'path', did you mean 'paths'?"),
+        ]
+        for extra, message in cases:
+            with self.subTest(extra=extra):
+                bad = self.dir / "typo.toml"
+                bad.write_text(f'[[job]]\nname = "x"\nsource = "/tmp/*"\n{extra}\n')
+                code, _, err = self.cli("validate", str(bad))
+                self.assertEqual(code, 2)
+                self.assertIn(message, err)
+
     def test_quiet_prints_nothing_when_all_pass(self):
         code, out, _ = self.cli("run", str(self.cfg), "--quiet")
         self.assertEqual(code, 0)

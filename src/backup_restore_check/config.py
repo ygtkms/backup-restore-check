@@ -1,6 +1,7 @@
 """Load and validate the TOML job file."""
 from __future__ import annotations
 
+import difflib
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,6 +11,17 @@ from .units import parse_duration, parse_size
 
 CHECK_TYPES = {"exists", "min_files", "sha256sums", "sqlite", "gzip", "sql_dump", "contains", "command"}
 DEFAULT_MAX_UNPACKED = "50GB"
+JOB_KEYS = {"name", "source", "max_age", "min_size", "max_unpacked", "check"}
+CHECK_KEYS = {
+    "exists": {"paths"},
+    "min_files": {"count"},
+    "sha256sums": {"path"},
+    "sqlite": {"path", "min_tables"},
+    "gzip": {"path"},
+    "sql_dump": {"path", "tool"},
+    "contains": {"path", "text"},
+    "command": {"run", "timeout", "name"},
+}
 
 
 class ConfigError(Exception):
@@ -34,12 +46,22 @@ def _require(table: dict, key: str, where: str, kind: type = str) -> Any:
     return table[key]
 
 
+def _reject_unknown(table: dict, allowed: set[str], where: str) -> None:
+    """A misspelled key would otherwise be ignored and the check it meant would silently not run."""
+    for key in table:
+        if key not in allowed:
+            close = difflib.get_close_matches(key, sorted(allowed), n=1)
+            hint = f", did you mean '{close[0]}'?" if close else f", expected one of {sorted(allowed)}"
+            raise ConfigError(f"{where}: unknown key '{key}'{hint}")
+
+
 def _validate_check(check: Any, where: str) -> dict[str, Any]:
     if not isinstance(check, dict):
         raise ConfigError(f"{where}: each check must be a table")
     ctype = _require(check, "type", where)
     if ctype not in CHECK_TYPES:
         raise ConfigError(f"{where}: unknown check type {ctype!r}, expected one of {sorted(CHECK_TYPES)}")
+    _reject_unknown(check, CHECK_KEYS[ctype] | {"type"}, where)
     out = dict(check)
     if ctype == "exists":
         paths = _require(check, "paths", where, list)
@@ -51,6 +73,8 @@ def _validate_check(check: Any, where: str) -> dict[str, Any]:
             raise ConfigError(f"{where}: 'count' must be at least 1")
     elif ctype in ("sha256sums", "sqlite", "gzip", "sql_dump"):
         _require(check, "path", where)
+        if "min_tables" in check and not isinstance(check["min_tables"], int):
+            raise ConfigError(f"{where}: 'min_tables' must be int")
     elif ctype == "contains":
         _require(check, "path", where)
         _require(check, "text", where)
@@ -82,6 +106,7 @@ def load(path: Path) -> list[Job]:
         where = f"job[{i}]"
         name = _require(raw, "name", where)
         where = f"job '{name}'"
+        _reject_unknown(raw, JOB_KEYS, where)
         if name in names:
             raise ConfigError(f"{where}: duplicate job name")
         names.add(name)
